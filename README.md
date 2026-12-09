@@ -1,73 +1,71 @@
-# Address Card
+# Community Quorum
 
-A privacy-preserving on-chain + off-chain **Address Card** for people without a permanent home address.
+People without a permanent address face a catch-22: getting a job, housing, or an ID usually requires an address, and getting an address usually requires those documents first. Community Quorum gives unhoused people a verified 90-day address card backed by two local groups (a shelter and a community partner like a library) so they can confirm their status and pick up mail without putting personal information on a public blockchain.
 
-- **On-chain (Sepolia)**: Stores only `cardId`, `status` (`None`, `Pending`, `Active`, `Expired`), `expiresAt` (90 days), and `approvers` wallet addresses. **No names, physical addresses, or PINs are ever placed on-chain.**
-- **Off-chain (Supabase)**: Stores `cards` (`id`, `name`, `proxy_address`, `contact_info`, bcrypt `pin_hash`, 5-attempt lockout state), `mail`, and role-based `staff_users` protected by Row-Level Security (RLS).
-- **QR Verification**: Each printable card's QR code encodes only `/verify/<cardId>`. A verifier reads live status from Sepolia via `viem` and must enter the cardholder's PIN to unlock contact info.
+## What It Does
 
----
+- **Shelter (`/shelter`)**: Staff signs in, creates a card with the person's name, pickup address, and a one-time 6-digit PIN (hashed with bcrypt), then submits the first approval (`Pending`). Can also unlock a card after 5 wrong PIN tries or renew a card.
+- **Community Partner (`/partner`)**: A second organization (like a library) signs in, approves `Pending` cards to `Active` for 90 days, prints a QR card (the QR holds only `/verify/<cardId>` and the expiry date), or renews a card.
+- **Verifier (`/verify`)**: Scans the QR code or enters the card number, checks live status on Sepolia, and asks for the person's PIN. Name and pickup address only appear if the card is `Active` and the PIN matches.
+- **Mail Pickup (`/mail`)**: Mail staff looks up a card, logs incoming letters, marks them ready for pickup, and marks them picked up. Actions are blocked if the card is not `Active`.
+- **On-chain vs. off-chain**: The Sepolia contract (`AddressCard.sol`) stores only the card ID, status (`None`, `Pending`, `Active`, `Expired`), 90-day expiry timestamp, and approver wallet addresses. Names, pickup addresses, mail logs, and bcrypt PIN hashes stay in Supabase behind Row-Level Security.
 
-## Repository Structure
-- [`contracts/`](contracts) — Solidity smart contract (`AddressCard.sol`), OpenZeppelin `AccessControl`, Hardhat tests, and Sepolia deployment scripts.
-- [`web/`](web) — Next.js + TypeScript + `viem` + `qrcode` + Supabase web application, API routes, SQL schema/seed, and Vitest suite.
-- [`plan.md`](plan.md) — Phased implementation plan.
-- [`DEMO.md`](DEMO.md) — 3-minute walkthrough script.
+## Clone and Run
 
----
+### 1. Clone and install
 
-## Deployed Sepolia Contract
-- **Network**: Sepolia (`chainId: 11155111`)
-- **Address**: `0x9628eC946688fe688DA11dac2b094449403a0878`
-- **Exported ABI & Address**: [`web/src/contracts/addressCard.ts`](web/src/contracts/addressCard.ts)
-
----
-
-## Setup Instructions
-
-### 1. Smart Contract (`/contracts`)
 ```bash
-cd contracts
-npm install
-npm test
+git clone <your-repo-url>
+cd kubi
+
+cd contracts && npm install
+cd ../web && npm install
 ```
 
-To deploy a new copy to Sepolia:
-1. Copy `contracts/.env.example` to `contracts/.env` and set `DEPLOYER_PRIVATE_KEY` (funded with Sepolia test ETH), plus optional `SHELTER_ADDRESS` and `PARTNER_ADDRESS`.
-2. Run:
-   ```bash
-   npm run deploy:sepolia
+### 2. Set up Supabase
+
+1. Create a Supabase project and run [`web/supabase/migrations/001_init.sql`](web/supabase/migrations/001_init.sql) in the SQL Editor.
+2. Create at least one user in **Authentication -> Users**, then add them to `public.staff_users`:
+   ```sql
+   INSERT INTO public.staff_users (id, email, role, organization_name)
+   VALUES ('<user-uuid>', '<email>', 'admin', 'Demo Org');
    ```
-   This deploys `AddressCard` and updates `web/src/contracts/addressCard.ts` and `AddressCard.json`.
+   *(Roles: `shelter`, `partner`, `mail`, or `admin`.)*
+3. *(Optional)* Run [`web/supabase/seed.sql`](web/supabase/seed.sql) for sample cards and mail records.
 
-### 2. Supabase Database (`/web/supabase`)
-1. Open your Supabase project's **SQL Editor** and run [`web/supabase/migrations/001_init.sql`](web/supabase/migrations/001_init.sql).
-2. *(Optional)* Run [`web/supabase/seed.sql`](web/supabase/seed.sql) for fake demo cards and mail logs.
-3. In Supabase **Authentication → Users**, create staff accounts, then insert matching rows into `public.staff_users` with role `'shelter'`, `'partner'`, `'mail'`, or `'admin'`.
+### 3. Configure environment variables
 
-### 3. Web App (`/web`)
-1. Copy `web/.env.example` to `web/.env.local` and fill in:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - `NEXT_PUBLIC_ADDRESS_CARD_ADDRESS=0x9628eC946688fe688DA11dac2b094449403a0878`
-2. Install, test, and run:
-   ```bash
-   cd web
-   npm install
-   npm test
-   npm run dev
-   ```
-3. Open `http://localhost:3000` (or access from your phone on the same network).
+Copy `web/.env.example` to `web/.env.local` and fill in your Supabase URL, publishable/anon key, and secret/service-role key:
 
----
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://<your-project>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<your-anon-or-publishable-key>
+SUPABASE_SERVICE_ROLE_KEY=<your-service-role-or-secret-key>
+NEXT_PUBLIC_CHAIN_ID=11155111
+NEXT_PUBLIC_SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+NEXT_PUBLIC_ADDRESS_CARD_ADDRESS=0x9628eC946688fe688DA11dac2b094449403a0878
+```
 
-## Running All Tests
-- **Smart Contract (Hardhat — 13 tests)**:
-  ```bash
-  cd contracts && npm test
-  ```
-- **Web / PIN / RLS / QR / API / Renewal (Vitest — 22 tests)**:
-  ```bash
-  cd web && npm test
-  ```
+*(Optional)* To deploy your own contract copy to Sepolia instead of using `0x9628eC946688fe688DA11dac2b094449403a0878`:
+
+```bash
+cd contracts
+cp .env.example .env
+# Add DEPLOYER_PRIVATE_KEY, SHELTER_ADDRESS, and PARTNER_ADDRESS in contracts/.env
+npm run deploy:sepolia
+```
+
+### 4. Run the web app and tests
+
+```bash
+# Run web app (development)
+cd web
+npm run dev
+
+# Or run production build (fastest page navigation)
+npm run build && npm run start
+
+# Run tests
+cd contracts && npm test
+cd web && npm test
+```
