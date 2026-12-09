@@ -1,9 +1,38 @@
-import { createPublicClient, decodeEventLog, http, type Log } from "viem";
-import { sepolia } from "viem/chains";
+import {
+  createPublicClient,
+  decodeEventLog,
+  defineChain,
+  http,
+  type Log,
+} from "viem";
 import {
   ADDRESS_CARD_ABI,
   ADDRESS_CARD_ADDRESS,
 } from "../contracts/addressCard";
+
+export const sepoliaChain = defineChain({
+  id: 11_155_111,
+  name: "Sepolia",
+  nativeCurrency: { name: "Sepolia Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: {
+    default: {
+      http: ["https://ethereum-sepolia-rpc.publicnode.com"],
+    },
+  },
+  blockExplorers: {
+    default: {
+      name: "Etherscan",
+      url: "https://sepolia.etherscan.io",
+    },
+  },
+  contracts: {
+    multicall3: {
+      address: "0xca11bde05977b3631167028862be2a173976ca11",
+      blockCreated: 751532,
+    },
+  },
+  testnet: true,
+});
 
 export type CardStatus = "None" | "Pending" | "Active" | "Expired";
 export const STATUS_LABELS = ["None", "Pending", "Active", "Expired"] as const;
@@ -49,11 +78,17 @@ export function mapChainTupleToCard(
   };
 }
 
+let cachedPublicClient: ReturnType<typeof createPublicClient> | null = null;
+
 export function createSepoliaPublicClient() {
-  return createPublicClient({
-    chain: sepolia,
-    transport: http(getSepoliaRpcUrl()),
-  });
+  if (!cachedPublicClient) {
+    cachedPublicClient = createPublicClient({
+      chain: sepoliaChain,
+      batch: { multicall: true },
+      transport: http(getSepoliaRpcUrl()),
+    });
+  }
+  return cachedPublicClient;
 }
 
 export async function readCardFromChain(cardId: number): Promise<ChainCardInfo> {

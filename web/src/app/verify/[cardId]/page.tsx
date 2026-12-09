@@ -2,9 +2,8 @@
 
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { RenewalNotice } from "@/components/RenewalNotice";
-import { StatusBadge } from "@/components/StatusBadge";
-import { formatExpiryDate, type ChainCardInfo } from "@/lib/chain";
+import { QrCard } from "@/components/QrCard";
+import type { ChainCardInfo } from "@/lib/chain";
 
 interface VerifiedContact {
   id: number;
@@ -17,6 +16,7 @@ export default function VerifyCardPage() {
   const params = useParams<{ cardId: string }>();
   const cardId = Number(params.cardId);
 
+  const [cardExists, setCardExists] = useState<boolean | null>(null);
   const [chain, setChain] = useState<ChainCardInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [pin, setPin] = useState("");
@@ -24,18 +24,18 @@ export default function VerifyCardPage() {
   const [contact, setContact] = useState<VerifiedContact | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const loadStatus = useCallback(async () => {
+  const checkCardExists = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await fetch(`/api/verify/${cardId}`);
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Could not read card status.");
+        throw new Error(data.error || "Could not look up card.");
       }
-      setChain(data.chain);
+      setCardExists(Boolean(data.chain?.requested));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not read status.");
+      setError(err instanceof Error ? err.message : "Could not look up card.");
     } finally {
       setLoading(false);
     }
@@ -43,12 +43,12 @@ export default function VerifyCardPage() {
 
   useEffect(() => {
     if (Number.isInteger(cardId) && cardId > 0) {
-      loadStatus();
+      checkCardExists();
     } else {
       setLoading(false);
-      setError("Invalid Card ID.");
+      setCardExists(false);
     }
-  }, [cardId, loadStatus]);
+  }, [cardId, checkCardExists]);
 
   async function handleVerifyPin(e: React.FormEvent) {
     e.preventDefault();
@@ -70,7 +70,7 @@ export default function VerifyCardPage() {
         }
         if (data.reason === "CARD_NOT_ACTIVE") {
           throw new Error(
-            `This card is ${data.status}, not Active. Contact info cannot be shown.`
+            `This card is ${data.status}, not Active. Details cannot be shown.`
           );
         }
         if (data.reason === "INVALID_PIN") {
@@ -91,49 +91,30 @@ export default function VerifyCardPage() {
   }
 
   return (
-    <div style={{ maxWidth: 560 }}>
-      <h1>Check Card #{Number.isInteger(cardId) ? cardId : "?"}</h1>
+    <div style={{ maxWidth: 580 }}>
+      <h1 className="no-print">
+        Check Card #{Number.isInteger(cardId) && cardId > 0 ? cardId : "?"}
+      </h1>
 
       {loading ? (
-        <div className="card">Checking card status...</div>
+        <div className="card">Checking card...</div>
+      ) : cardExists === false ? (
+        <div className="card">
+          <div className="alert alert-error" style={{ marginBottom: 0 }}>
+            Card #{Number.isInteger(cardId) && cardId > 0 ? cardId : "?"} does
+            not exist.
+          </div>
+        </div>
       ) : (
         <>
-          {chain && (
-            <div className="card">
-              <div className="row-between">
-                <div>
-                  <strong>Card Status</strong>
-                  <div className="muted">
-                    Expires: {formatExpiryDate(chain.expiresAt)}
-                  </div>
-                </div>
-                <StatusBadge status={chain.status} />
-              </div>
+          {error && <div className="alert alert-error no-print">{error}</div>}
 
-              <RenewalNotice
-                status={chain.status}
-                expiresAt={chain.expiresAt}
-              />
-
-              {chain.status !== "Active" && chain.status !== "Expired" && (
-                <div
-                  className="alert alert-warn"
-                  style={{ marginTop: "0.75rem", marginBottom: 0 }}
-                >
-                  This card is <strong>{chain.status}</strong>. It must be{" "}
-                  <strong>Active</strong> before contact info can be shown.
-                </div>
-              )}
-            </div>
-          )}
-
-          {error && <div className="alert alert-error">{error}</div>}
-
-          {chain?.status === "Active" && !contact && (
-            <div className="card">
+          {cardExists && !contact && (
+            <div className="card no-print">
               <h2 style={{ marginTop: 0 }}>Enter PIN</h2>
               <p className="muted">
-                Ask the cardholder to type their PIN. Locks after 5 wrong tries.
+                Enter the cardholder&apos;s PIN to view and print this card.
+                Locks after 5 wrong tries.
               </p>
               <form onSubmit={handleVerifyPin}>
                 <div className="field">
@@ -150,34 +131,27 @@ export default function VerifyCardPage() {
                   />
                 </div>
                 <button className="btn" type="submit" disabled={submitting}>
-                  {submitting ? "Checking..." : "Check PIN & Show Info"}
+                  {submitting ? "Checking..." : "Check PIN & Show Card"}
                 </button>
               </form>
             </div>
           )}
 
-          {contact && (
-            <div
-              className="card"
-              style={{ borderColor: "#15803d", borderWidth: 2 }}
-            >
-              <h2 style={{ marginTop: 0, color: "#15803d" }}>
-                Active Card Verified
-              </h2>
-              <p>
-                <strong>Name:</strong> {contact.name}
-              </p>
-              <p>
-                <strong>Mail Pickup Address:</strong> {contact.proxy_address}
-              </p>
-              {contact.contact_info && (
-                <p>
-                  <strong>Contact Info:</strong> {contact.contact_info}
-                </p>
-              )}
-              <p className="muted" style={{ marginBottom: 0 }}>
-                Expires: {chain ? formatExpiryDate(chain.expiresAt) : ""}
-              </p>
+          {contact && chain && (
+            <div>
+              <div className="alert alert-success no-print">
+                Active card verified! You can print this ID card below.
+              </div>
+              <QrCard
+                cardId={chain.cardId}
+                status={chain.status}
+                expiresAt={chain.expiresAt}
+                holder={{
+                  name: contact.name,
+                  proxy_address: contact.proxy_address,
+                  contact_info: contact.contact_info,
+                }}
+              />
             </div>
           )}
         </>

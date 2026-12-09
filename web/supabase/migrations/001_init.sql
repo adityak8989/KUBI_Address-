@@ -98,6 +98,11 @@ GRANT SELECT, INSERT, UPDATE ON public.mail TO authenticated;
 REVOKE ALL ON public.staff_users FROM anon;
 GRANT SELECT ON public.staff_users TO authenticated;
 
+-- Grant server-side service_role full privileges on all tables (required by modern Supabase)
+GRANT ALL ON TABLE public.staff_users TO service_role;
+GRANT ALL ON TABLE public.cards TO service_role;
+GRANT ALL ON TABLE public.mail TO service_role;
+
 -- RLS Policies: staff_users
 DROP POLICY IF EXISTS staff_read_own ON public.staff_users;
 CREATE POLICY staff_read_own

@@ -10,6 +10,8 @@ interface StaffLoginGateProps {
   children: (ctx: { accessToken: string; staff: StaffUser }) => ReactNode;
 }
 
+const STAFF_CACHE_KEY = "cq_staff_session_cache";
+
 export function StaffLoginGate({
   requiredRole,
   title,
@@ -35,6 +37,25 @@ export function StaffLoginGate({
 
   useEffect(() => {
     let active = true;
+
+    // Hydrate immediately from sessionStorage so navigating between portals is instant
+    try {
+      const raw = sessionStorage.getItem(STAFF_CACHE_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw) as {
+          accessToken: string;
+          staff: StaffUser;
+        };
+        if (cached.accessToken && cached.staff) {
+          setAccessToken(cached.accessToken);
+          setStaff(cached.staff);
+          setLoading(false);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     (async () => {
       try {
         const supabase = createBrowserSupabaseClient();
@@ -42,11 +63,37 @@ export function StaffLoginGate({
           data: { session },
         } = await supabase.auth.getSession();
 
-        if (session?.access_token && active) {
-          const profile = await loadStaffProfile(session.access_token);
+        if (!session?.access_token) {
+          sessionStorage.removeItem(STAFF_CACHE_KEY);
           if (active) {
-            setAccessToken(session.access_token);
-            setStaff(profile);
+            setAccessToken(null);
+            setStaff(null);
+          }
+          return;
+        }
+
+        if (active) {
+          const raw = sessionStorage.getItem(STAFF_CACHE_KEY);
+          const cached = raw
+            ? (JSON.parse(raw) as { accessToken: string; staff: StaffUser })
+            : null;
+
+          if (cached?.accessToken === session.access_token && cached.staff) {
+            setAccessToken(cached.accessToken);
+            setStaff(cached.staff);
+          } else {
+            const profile = await loadStaffProfile(session.access_token);
+            if (active) {
+              setAccessToken(session.access_token);
+              setStaff(profile);
+              sessionStorage.setItem(
+                STAFF_CACHE_KEY,
+                JSON.stringify({
+                  accessToken: session.access_token,
+                  staff: profile,
+                })
+              );
+            }
           }
         }
       } catch (err) {
@@ -79,6 +126,13 @@ export function StaffLoginGate({
       const profile = await loadStaffProfile(data.session.access_token);
       setAccessToken(data.session.access_token);
       setStaff(profile);
+      sessionStorage.setItem(
+        STAFF_CACHE_KEY,
+        JSON.stringify({
+          accessToken: data.session.access_token,
+          staff: profile,
+        })
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
     } finally {
@@ -87,6 +141,7 @@ export function StaffLoginGate({
   }
 
   async function handleLogout() {
+    sessionStorage.removeItem(STAFF_CACHE_KEY);
     const supabase = createBrowserSupabaseClient();
     await supabase.auth.signOut();
     setAccessToken(null);

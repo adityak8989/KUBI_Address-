@@ -1,12 +1,12 @@
 "use client";
 
 import { createWalletClient, custom, type EIP1193Provider } from "viem";
-import { sepolia } from "viem/chains";
 import { ADDRESS_CARD_ABI } from "@/contracts/addressCard";
 import {
   createSepoliaPublicClient,
   extractRequestedCardIdFromLogs,
   getContractAddress,
+  sepoliaChain,
 } from "./chain";
 
 declare global {
@@ -22,25 +22,33 @@ function getProvider(): EIP1193Provider {
   return window.ethereum;
 }
 
-export async function connectSepoliaWallet(): Promise<`0x${string}`> {
+export async function connectSepoliaWallet(
+  forcePrompt = true
+): Promise<`0x${string}`> {
   const provider = getProvider();
-  const accounts = (await provider.request({
-    method: "eth_requestAccounts",
+  let accounts = (await provider.request({
+    method: "eth_accounts",
   })) as `0x${string}`[];
 
+  if ((!accounts || accounts.length === 0) && forcePrompt) {
+    accounts = (await provider.request({
+      method: "eth_requestAccounts",
+    })) as `0x${string}`[];
+  }
+
   if (!accounts || accounts.length === 0) {
-    throw new Error("No wallet account selected.");
+    throw new Error("No wallet account selected. Click Connect MetaMask first.");
   }
 
   const walletClient = createWalletClient({
-    chain: sepolia,
+    chain: sepoliaChain,
     transport: custom(provider),
   });
 
   const currentChainId = await walletClient.getChainId();
-  if (currentChainId !== sepolia.id) {
+  if (currentChainId !== sepoliaChain.id) {
     try {
-      await walletClient.switchChain({ id: sepolia.id });
+      await walletClient.switchChain({ id: sepoliaChain.id });
     } catch {
       throw new Error("Please switch MetaMask to the Sepolia test network.");
     }
@@ -50,11 +58,11 @@ export async function connectSepoliaWallet(): Promise<`0x${string}`> {
 }
 
 async function getSepoliaWalletClient() {
-  const account = await connectSepoliaWallet();
+  const account = await connectSepoliaWallet(true);
   const provider = getProvider();
   const walletClient = createWalletClient({
     account,
-    chain: sepolia,
+    chain: sepoliaChain,
     transport: custom(provider),
   });
   return { walletClient, account };

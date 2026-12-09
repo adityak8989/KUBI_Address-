@@ -153,7 +153,16 @@ function MailDashboard({ accessToken }: { accessToken: string }) {
         </form>
       </div>
 
-      {lookup && (
+      {lookup && !lookup.chain.requested && (
+        <div className="card">
+          <div className="alert alert-warn" style={{ marginBottom: 0 }}>
+            Card #{lookup.chain.cardId} was not found. Check the card number
+            and try again.
+          </div>
+        </div>
+      )}
+
+      {lookup && lookup.chain.requested && (
         <>
           <div className="card">
             <div className="row-between">
@@ -177,94 +186,95 @@ function MailDashboard({ accessToken }: { accessToken: string }) {
               expiresAt={lookup.chain.expiresAt}
             />
 
-            {!isActive && (
+            {!isActive && lookup.chain.status !== "Expired" && (
               <div
-                className="alert alert-error"
+                className="alert alert-warn"
                 style={{ marginTop: "0.75rem", marginBottom: 0 }}
               >
-                Blocked: This card is <strong>{lookup.chain.status}</strong>.
-                Mail can only be logged or updated when the card is{" "}
-                <strong>Active</strong>.
+                Card #{lookup.chain.cardId} is not Active yet. Mail can be
+                logged once a Shelter and Community Partner approve it.
               </div>
             )}
           </div>
 
-          <div className="card">
-            <h2 style={{ marginTop: 0 }}>Log a New Letter</h2>
-            <form onSubmit={handleLogLetter}>
-              <div className="field">
-                <label htmlFor="mail-desc">What arrived?</label>
-                <input
-                  id="mail-desc"
-                  required
-                  disabled={!isActive || busy}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="e.g. DMV letter or clinic notice"
-                />
+          {isActive && (
+            <>
+              <div className="card">
+                <h2 style={{ marginTop: 0 }}>Log a New Letter</h2>
+                <form onSubmit={handleLogLetter}>
+                  <div className="field">
+                    <label htmlFor="mail-desc">What arrived?</label>
+                    <input
+                      id="mail-desc"
+                      required
+                      disabled={busy}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="e.g. DMV letter or clinic notice"
+                    />
+                  </div>
+                  <button className="btn" type="submit" disabled={busy}>
+                    {busy ? "Saving..." : "Log Letter"}
+                  </button>
+                </form>
               </div>
-              <button
-                className="btn"
-                type="submit"
-                disabled={!isActive || busy}
-              >
-                {busy ? "Saving..." : "Log Letter"}
-              </button>
-            </form>
-          </div>
 
-          <div className="card">
-            <h2 style={{ marginTop: 0 }}>Letters</h2>
-            {lookup.mail.length === 0 ? (
-              <p className="muted">No letters logged yet.</p>
-            ) : (
-              lookup.mail.map((item) => (
-                <div
-                  key={item.id}
-                  className="card row-between"
-                  style={{ marginBottom: "0.85rem" }}
-                >
-                  <div>
-                    <strong>{item.description}</strong>
-                    <div className="muted">
-                      Date: {item.date} •{" "}
-                      {item.picked_up
-                        ? "Picked Up"
-                        : item.ready_for_pickup
-                          ? "Ready for Pickup"
-                          : "Logged"}
+              <div className="card">
+                <h2 style={{ marginTop: 0 }}>Letters</h2>
+                {lookup.mail.length === 0 ? (
+                  <p className="muted">No letters logged yet.</p>
+                ) : (
+                  lookup.mail.map((item) => (
+                    <div
+                      key={item.id}
+                      className="card row-between"
+                      style={{ marginBottom: "0.85rem" }}
+                    >
+                      <div>
+                        <strong>{item.description}</strong>
+                        <div className="muted">
+                          Date: {item.date} •{" "}
+                          {item.picked_up
+                            ? "Picked Up"
+                            : item.ready_for_pickup
+                              ? "Ready for Pickup"
+                              : "Logged"}
+                        </div>
+                      </div>
+                      <div className="actions-row">
+                        {!item.ready_for_pickup && !item.picked_up && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={busy}
+                            onClick={() =>
+                              handleUpdateMail(item.id, {
+                                ready_for_pickup: true,
+                              })
+                            }
+                          >
+                            Ready for Pickup
+                          </button>
+                        )}
+                        {!item.picked_up && (
+                          <button
+                            type="button"
+                            className="btn btn-success"
+                            disabled={busy}
+                            onClick={() =>
+                              handleUpdateMail(item.id, { picked_up: true })
+                            }
+                          >
+                            Picked Up
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  <div className="actions-row">
-                    {!item.ready_for_pickup && !item.picked_up && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        disabled={!isActive || busy}
-                        onClick={() =>
-                          handleUpdateMail(item.id, { ready_for_pickup: true })
-                        }
-                      >
-                        Ready for Pickup
-                      </button>
-                    )}
-                    {!item.picked_up && (
-                      <button
-                        type="button"
-                        className="btn btn-success"
-                        disabled={!isActive || busy}
-                        onClick={() =>
-                          handleUpdateMail(item.id, { picked_up: true })
-                        }
-                      >
-                        Picked Up
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
         </>
       )}
     </div>
