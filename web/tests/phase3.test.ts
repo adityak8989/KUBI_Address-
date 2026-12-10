@@ -321,4 +321,77 @@ describe("Phase 3: Verifier, Shelter, and Mail API handlers", () => {
       }
     }
   });
+
+  it("includes only ready-for-pickup (not yet picked up) letters after PIN verification", async () => {
+    await handleCreateCardRequest(
+      { cardRepo, actor: { id: "staff-1", role: "shelter" } },
+      {
+        cardId: 9,
+        name: "Taylor Brooks",
+        proxy_address: "North Library Desk",
+        pin: "998877",
+      }
+    );
+
+    const activeChain = async () => ({
+      cardId: 9,
+      statusCode: 2,
+      status: "Active" as const,
+      expiresAt: 1900000000,
+      approvers: [],
+      requested: true,
+    });
+
+    // 1. Logged only (not ready yet)
+    await handleLogMailRequest(
+      { mailRepo, actor: { id: "mail-1", role: "mail" }, readChainCard: activeChain },
+      { cardId: 9, description: "Pending sorting envelope" }
+    );
+
+    // 2. Ready for pickup (should appear in verify!)
+    const readyLetter = await handleLogMailRequest(
+      { mailRepo, actor: { id: "mail-1", role: "mail" }, readChainCard: activeChain },
+      { cardId: 9, description: "State ID card" }
+    );
+    if (readyLetter.body.ok) {
+      await handleUpdateMailRequest(
+        { mailRepo, actor: { id: "mail-1", role: "mail" }, readChainCard: activeChain },
+        { mailId: readyLetter.body.mail.id, cardId: 9, ready_for_pickup: true }
+      );
+    }
+
+    // 3. Already picked up (should NOT appear)
+    const pickedLetter = await handleLogMailRequest(
+      { mailRepo, actor: { id: "mail-1", role: "mail" }, readChainCard: activeChain },
+      { cardId: 9, description: "Old clinic flyer" }
+    );
+    if (pickedLetter.body.ok) {
+      await handleUpdateMailRequest(
+        { mailRepo, actor: { id: "mail-1", role: "mail" }, readChainCard: activeChain },
+        { mailId: pickedLetter.body.mail.id, cardId: 9, picked_up: true }
+      );
+    }
+
+    // Wrong PIN -> no mail info leaked
+    const wrongRes = await handlePostVerifyPin(
+      { cardRepo, mailRepo, readChainCard: activeChain },
+      9,
+      "000000"
+    );
+    expect(wrongRes.status).toBe(401);
+    expect(JSON.stringify(wrongRes.body)).not.toContain("State ID card");
+
+    // Right PIN -> returns readyMail with only "State ID card"
+    const okRes = await handlePostVerifyPin(
+      { cardRepo, mailRepo, readChainCard: activeChain },
+      9,
+      "998877"
+    );
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.ok).toBe(true);
+    if (okRes.body.ok) {
+      expect(okRes.body.readyMail).toHaveLength(1);
+      expect(okRes.body.readyMail[0].description).toBe("State ID card");
+    }
+  });
 });

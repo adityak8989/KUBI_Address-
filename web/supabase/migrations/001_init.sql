@@ -1,4 +1,4 @@
--- Phase 2: Address Card Database Schema, PIN Lockout, and Role-Based RLS
+-- Phase 2: Civic Contact Network Database Schema, PIN Lockout, and Role-Based RLS
 -- Run in Supabase SQL Editor or via `supabase db push`
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;

@@ -20,7 +20,7 @@ export function TopNav() {
     <header className="topbar no-print">
       <div className="topbar-inner">
         <Link href="/" className="brand">
-          Community Quorum
+          Civic Contact Network
         </Link>
         <nav className="nav-links">
           {NAV_ITEMS.map((item) => {

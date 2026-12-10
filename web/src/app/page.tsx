@@ -3,7 +3,7 @@ import Link from "next/link";
 export default function HomePage() {
   return (
     <div className="home-wrapper">
-      <h1 className="home-title">Community Quorum</h1>
+      <h1 className="home-title">Civic Contact Network</h1>
 
       <div className="home-square-grid">
         <Link href="/shelter" className="home-tile">

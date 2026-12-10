@@ -149,9 +149,16 @@ export async function handleGetVerifyStatus(
   return { status: 200, body: { ok: true, chain } };
 }
 
+export interface ReadyMailItem {
+  id: string;
+  date: string;
+  description: string;
+}
+
 export async function handlePostVerifyPin(
   deps: {
     cardRepo: CardRepository;
+    mailRepo?: MailRepository;
     readChainCard: (cardId: number) => Promise<ChainCardInfo>;
   },
   cardId: number,
@@ -167,6 +174,7 @@ export async function handlePostVerifyPin(
           proxy_address: string;
           contact_info: string;
         };
+        readyMail: ReadyMailItem[];
       }
     | {
         ok: false;
@@ -207,12 +215,23 @@ export async function handlePostVerifyPin(
     };
   }
 
+  const readyMail: ReadyMailItem[] = deps.mailRepo
+    ? (await deps.mailRepo.listByCardId(cardId))
+        .filter((m) => m.ready_for_pickup && !m.picked_up)
+        .map((m) => ({
+          id: m.id,
+          date: m.date,
+          description: m.description,
+        }))
+    : [];
+
   return {
     status: 200,
     body: {
       ok: true,
       chain,
       contact: result.contact,
+      readyMail,
     },
   };
 }

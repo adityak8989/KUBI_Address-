@@ -1,4 +1,4 @@
-# Address Card — 3-Minute Demo Script
+# Civic Contact Network — 3-Minute Demo Script
 
 **Live Sepolia Contract:** `0x9628eC946688fe688DA11dac2b094449403a0878`
 

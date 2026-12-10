@@ -87,7 +87,7 @@ export default function VerifyIndexPage() {
 
   return (
     <div className="card" style={{ maxWidth: 520 }}>
-      <h1 style={{ marginTop: 0 }}>Verify an Address Card</h1>
+      <h1 style={{ marginTop: 0 }}>Civic Contact Network — Verify Card</h1>
       <p className="muted">
         Scan a card&apos;s QR code (which opens <code>/verify/&lt;cardId&gt;</code>)
         or enter the Card ID manually.

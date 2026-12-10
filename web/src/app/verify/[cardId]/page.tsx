@@ -12,6 +12,12 @@ interface VerifiedContact {
   contact_info: string;
 }
 
+interface ReadyMailItem {
+  id: string;
+  date: string;
+  description: string;
+}
+
 export default function VerifyCardPage() {
   const params = useParams<{ cardId: string }>();
   const cardId = Number(params.cardId);
@@ -22,6 +28,7 @@ export default function VerifyCardPage() {
   const [pin, setPin] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [contact, setContact] = useState<VerifiedContact | null>(null);
+  const [readyMail, setReadyMail] = useState<ReadyMailItem[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const checkCardExists = useCallback(async () => {
@@ -54,6 +61,7 @@ export default function VerifyCardPage() {
     e.preventDefault();
     setError(null);
     setContact(null);
+    setReadyMail([]);
     setSubmitting(true);
     try {
       const res = await fetch(`/api/verify/${cardId}`, {
@@ -82,6 +90,7 @@ export default function VerifyCardPage() {
       }
       setChain(data.chain);
       setContact(data.contact);
+      setReadyMail(Array.isArray(data.readyMail) ? data.readyMail : []);
       setPin("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Check failed.");
@@ -142,6 +151,26 @@ export default function VerifyCardPage() {
               <div className="alert alert-success no-print">
                 Active card verified! You can print this ID card below.
               </div>
+
+              {readyMail.length > 0 && (
+                <div className="card no-print">
+                  <h2 style={{ marginTop: 0, marginBottom: "0.5rem" }}>
+                    Mail Ready for Pickup ({readyMail.length})
+                  </h2>
+                  <p className="muted" style={{ marginTop: 0 }}>
+                    Pick up at: <strong>{contact.proxy_address}</strong>
+                  </p>
+                  <ul style={{ margin: 0, paddingLeft: "1.25rem" }}>
+                    {readyMail.map((item) => (
+                      <li key={item.id} style={{ marginBottom: "0.25rem" }}>
+                        <strong>{item.description}</strong>{" "}
+                        <span className="muted">({item.date})</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <QrCard
                 cardId={chain.cardId}
                 status={chain.status}

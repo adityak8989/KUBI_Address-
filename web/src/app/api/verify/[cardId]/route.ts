@@ -32,9 +32,9 @@ export async function POST(
   try {
     const { cardId } = await context.params;
     const payload = await req.json();
-    const { cardRepo } = getServerRepositories();
+    const { cardRepo, mailRepo } = getServerRepositories();
     const res = await handlePostVerifyPin(
-      { cardRepo, readChainCard: readCardFromChain },
+      { cardRepo, mailRepo, readChainCard: readCardFromChain },
       Number(cardId),
       String(payload.pin ?? "")
     );

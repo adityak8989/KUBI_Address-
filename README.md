@@ -1,6 +1,6 @@
-# Community Quorum
+# Civic Contact Network
 
-People without a permanent address face a catch-22: getting a job, housing, or an ID usually requires an address, and getting an address usually requires those documents first. Community Quorum gives unhoused people a verified 90-day address card backed by two local groups (a shelter and a community partner like a library) so they can confirm their status and pick up mail without putting personal information on a public blockchain.
+People without a permanent address face a catch-22: getting a job, housing, or an ID usually requires an address, and getting an address usually requires those documents first. Civic Contact Network gives unhoused people a verified 90-day contact card backed by two local groups (a shelter and a community partner like a library) so they can confirm their status and pick up mail without putting personal information on a public blockchain.
 
 ## What It Does
 

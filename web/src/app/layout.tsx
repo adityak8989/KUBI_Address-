@@ -3,8 +3,8 @@ import { TopNav } from "@/components/TopNav";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Community Quorum",
-  description: "Community Quorum Address Card",
+  title: "Civic Contact Network",
+  description: "Civic Contact Network",
 };
 
 export default function RootLayout({

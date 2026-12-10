@@ -1,6 +1,6 @@
-# Address Card — Implementation Plan
+# Civic Contact Network — Implementation Plan
 
-An on-chain + off-chain "Address Card" system for unhoused individuals.
+An on-chain + off-chain "Civic Contact Network" card system for unhoused individuals.
 
 ## Architecture & Core Rules
 - **Stack**: Solidity + Hardhat (Sepolia testnet), Next.js + TypeScript + `viem`, Supabase, `qrcode`

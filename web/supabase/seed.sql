@@ -1,4 +1,4 @@
--- Fake Demo Data for Address Card (runs after 001_init.sql)
+-- Fake Demo Data for Civic Contact Network (runs after 001_init.sql)
 -- Uses pgcrypto crypt(..., gen_salt('bf', 10)) so PINs are stored ONLY as bcrypt hashes.
 -- Demo PINs (for local testing only):
 --   Card #1 (Jordan Lee):    482910

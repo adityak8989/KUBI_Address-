@@ -33,7 +33,7 @@ export function QrCard({ cardId, status, expiresAt, holder }: QrCardProps) {
       <div className="id-card-header">
         <div>
           <div style={{ fontSize: "0.75rem", opacity: 0.85, letterSpacing: "0.08em" }}>
-            COMMUNITY ADDRESS CARD
+            CIVIC CONTACT NETWORK
           </div>
           <div style={{ fontSize: "1.2rem", fontWeight: 800 }}>
             Card #{cardId}
